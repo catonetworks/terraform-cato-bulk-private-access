@@ -1,5 +1,7 @@
 # terraform-cato-bulk-private-access
 #
+# section_id_to_start_after (variable) is reserved; this family has no cato_bulk_*_move_rule resource to wire it into yet.
+#
 # Bulk-manages the Cato Private Access (privateAccess) policy from one JSON
 # export produced by `catocli export pa_rules`:
 #   rules[]            rule wrappers ({audit, rule, properties}; ids retained
@@ -187,4 +189,21 @@ resource "cato_private_access_rule" "rules" {
 resource "cato_private_access_rule_bulk" "all_pa_rules" {
   depends_on = [cato_private_access_rule.rules]
   rule_data  = local.bulk_rule_data
+}
+
+# ───────────────────────────────────────────────────────────────────────────
+# Brownfield adoption — import_from_ids (Terraform >= 1.16; import blocks in a
+# module). When var.import_from_ids = true, adopt this family's existing objects
+# into state by their Cato id (read from the same export JSON parsed above)
+# instead of creating them. Each for_each mirrors the matching resource's
+# for_each key EXACTLY so the import targets line up; the id comes from the
+# export. When false (default) every for_each is {} -> no imports, normal create.
+# This family has no sections resource here (private-access sections live in
+# the parent/root) and cato_private_access_rule_bulk is synthetic (no live
+# object); neither is ever imported.
+# ───────────────────────────────────────────────────────────────────────────
+import {
+  for_each = var.import_from_ids ? local.rules_by_name : {}
+  to       = cato_private_access_rule.rules[each.key]
+  id       = each.value.rule.id
 }
